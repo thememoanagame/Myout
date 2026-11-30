@@ -12,10 +12,10 @@ The user will manually review and execute Docker Compose commands on the homelab
 ### Myout service
 - Build from the repository URL and the `main` branch, using the root Dockerfile. Use Docker Compose Git build context syntax rather than requiring a prebuilt registry image.
 - Run as the non-root user defined by the Dockerfile.
-- Expose port 8080 only inside the Docker network. Do not publish a host port.
+- Expose port 4200 only inside the Docker network. Do not publish a host port.
 - Mount a persistent host directory to `/var/lib/myout/artifacts`.
 - Support an optional Myout-specific `.env` file for application configuration. This file must be separate from Cloudflare's secret file.
-- Set the internal ASP.NET URL to HTTP on port 8080.
+- Set the internal ASP.NET URL to HTTP on port 4200.
 - Use a restart policy suitable for a homelab.
 - Do not add unrelated services or dependencies.
 
@@ -27,7 +27,7 @@ The user will manually review and execute Docker Compose commands on the homelab
 - Keep the Cloudflare token file separate from Myout's optional `.env`.
 - Run the named tunnel using the token, with no automatic update behavior inside the container.
 - Attach Cloudflared and Myout to the same private Docker network.
-- Configure the tunnel's origin service target to `http://myout:8080` (or the actual Compose service DNS name and internal port).
+- Configure the tunnel's origin service target to `http://myout:4200` (or the actual Compose service DNS name and internal port).
 - Do not publish Myout's port to the host or internet.
 
 ## Example and operator instructions
