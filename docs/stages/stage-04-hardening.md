@@ -1,21 +1,47 @@
-# Stage 04 — Resource, abuse and security hardening
+# Stage 04 — Linux Docker image for homelab validation
 
 ## Goal
-Harden the application before internet exposure through Cloudflare Tunnel.
+Create a reproducible Linux Docker image for running Myout on the personal homelab. This stage replaces the previous production-hardening scope.
+
+Myout is a personal-use application. Do not turn this stage into a production-readiness or enterprise-hardening project.
 
 ## Scope
-- Add validated strongly typed options for max video duration, maximum output bytes, process timeout, concurrent jobs, per-client rate limit, storage quota, cleanup cadence and retention.
-- Enforce limits at application boundaries and during process execution; fail closed when storage is full.
-- Add bounded concurrency and cancellation when a client disconnects or abandons a job.
-- Validate exact YouTube hostnames and supported video routes; reject URL credentials, ports if not required, redirects to arbitrary hosts, playlists and unsupported URL forms.
-- Protect against SSRF by never fetching arbitrary URLs and by constraining yt-dlp to the supported YouTube domain family and safe redirect behavior.
-- Add security headers, safe error handling, request size limits, rate limiting and health/readiness endpoints.
-- Ensure logs redact query strings, IP-sensitive data where appropriate, cookies and secrets.
-- Review process permissions, executable permissions, filesystem permissions, symlink handling and cleanup race conditions.
-- Document operational defaults and threat model.
+
+### Dockerfile
+- Add a multi-stage Dockerfile at the repository root.
+- Use .NET 11 SDK and ASP.NET runtime images compatible with the pinned SDK and target framework.
+- Target Linux x64 initially.
+- Publish the existing Blazor application in Release mode.
+- Install or copy the verified yt-dlp and Deno Linux executables at the configured paths, pin their versions, and verify downloads with checksums where available.
+- Include the Linux FFmpeg/FFprobe runtime assets already supplied by the project package.
+- Ensure executable permissions and paths match the current application configuration.
+- Run the Myout application as a dedicated non-root user.
+- Configure ASP.NET to listen on HTTP port 8080 inside the container. TLS termination is provided by Cloudflare Tunnel; do not require HTTPS redirection inside the container for the internal tunnel connection.
+- Preserve the artifact storage path as a configurable persistent mount point, defaulting to `/var/lib/myout/artifacts`.
+- Ensure SIGTERM and container shutdown allow the ASP.NET host and background cleanup service to stop gracefully.
+- Add a suitable Docker health check only if it can be implemented with the runtime image without adding unnecessary packages or complexity.
+
+### Image validation
+- Build the image locally using Docker on Linux or Docker Desktop with Linux containers.
+- Start the container as a non-root user with a mounted artifact directory.
+- Verify the application starts, yt-dlp/deno/ffmpeg executables resolve, and a real public YouTube URL can be processed and downloaded.
+- Verify artifact persistence across container restart and existing Stage 03 cleanup behavior.
+- Record actual image build and functional validation commands/results.
 
 ## Acceptance criteria
-- Automated tests demonstrate enforcement of every configured resource limit.
-- Abuse tests cover bursts, concurrent jobs, invalid hosts, URL tricks, oversized output and storage exhaustion.
-- No secrets, raw URLs with sensitive query parameters, stack traces or local paths leak to clients/logs.
-- App remains responsive and recovers cleanly from process failure and cancellation.
+- The repository Dockerfile builds a Linux x64 image successfully.
+- The container runs Myout as a non-root user.
+- yt-dlp, Deno, FFmpeg and FFprobe are executable inside the image.
+- Myout listens on the expected internal HTTP port and can be reached from another container on a Docker network.
+- A functional extraction and browser download succeeds inside the container.
+- Artifact storage works through a mounted host directory.
+
+## Explicitly out of scope
+- Rate limiting, per-client quotas, advanced abuse prevention, production threat modeling, security headers audit, or enterprise hardening.
+- Automated test projects or test suites.
+- GitHub Actions, CI/CD, image registries, Watchtower, Portainer, Terraform, Ansible, or automatic deployment.
+- Production Docker Compose deployment and Cloudflare Tunnel service configuration; those are Stage 05.
+- systemd units or install/uninstall scripts.
+- Authentication, databases, queues, distributed storage, or multi-instance support.
+
+Keep the Dockerfile straightforward and maintainable. Do not change the working media extraction or artifact lifecycle unless a concrete Docker compatibility issue requires it.
