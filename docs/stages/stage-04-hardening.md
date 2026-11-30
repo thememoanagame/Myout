@@ -16,7 +16,7 @@ Myout is a personal-use application. Do not turn this stage into a production-re
 - Include the Linux FFmpeg/FFprobe runtime assets already supplied by the project package.
 - Ensure executable permissions and paths match the current application configuration.
 - Run the Myout application as a dedicated non-root user.
-- Configure ASP.NET to listen on HTTP port 8080 inside the container. TLS termination is provided by Cloudflare Tunnel; do not require HTTPS redirection inside the container for the internal tunnel connection.
+- Configure ASP.NET to listen on HTTP port 4200 inside the container. TLS termination is provided by Cloudflare Tunnel; do not require HTTPS redirection inside the container for the internal tunnel connection.
 - Preserve the artifact storage path as a configurable persistent mount point, defaulting to `/var/lib/myout/artifacts`.
 - Ensure SIGTERM and container shutdown allow the ASP.NET host and background cleanup service to stop gracefully.
 - Add a suitable Docker health check only if it can be implemented with the runtime image without adding unnecessary packages or complexity.
