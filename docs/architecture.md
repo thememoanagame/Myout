@@ -33,6 +33,8 @@ Keep the current single-project template until complexity justifies a project sp
 - Keep temporary artifacts outside the web root and serve them through an authorized application endpoint.
 - Default maximum retention: 12 hours. Cleanup interval and retention are configurable, but retention must never exceed 12 hours in production configuration.
 
+Stage 02 uses the official yt-dlp Linux executable and Deno at configured paths; their pinned versions and installation belong to deployment configuration. Linux x64 FFmpeg/FFprobe binaries are supplied by the conditional `DevEnvy.FFmpeg.Binaries.LGPLv2.Runtime.linux-x64` package. The application invokes yt-dlp directly; yt-dlp invokes FFmpeg for MP3 extraction.
+
 ## Operational safeguards
 Before public exposure, configure and enforce maximum duration, output size, concurrent jobs, process timeout, per-client rate limiting, storage quota and cleanup. Avoid leaking process output or server paths to the browser. The app must run as a non-root user in Docker.
 

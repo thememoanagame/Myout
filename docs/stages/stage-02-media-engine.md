@@ -25,3 +25,27 @@ Public download endpoint and retention cleanup (Stage 03), Docker image (Stage 0
 - Temporary working files are private and cleaned after success/failure.
 - Tests cover success, non-zero exit, missing executable, cancellation, timeout, and malformed input; build and tests pass.
 - Package/binary decision, versions, licenses and Linux compatibility evidence are documented.
+
+## Package and binary research
+
+Research was verified on 2026-11-30 against NuGet package archives and upstream release documentation.
+
+| Candidate | Verified contents and license | Decision |
+|---|---|---|
+| `YoutubeDLSharp` 1.2.0 | BSD-3-Clause .NET wrapper; its README requires separately available yt-dlp, FFmpeg and optionally Deno. The nupkg contains no platform executables. | Not added; direct process execution gives the required argument, timeout and diagnostic controls without a wrapper dependency. |
+| `ytdlp-executable` 2026.8.19 / `ManuHub.Ytdlp` 6.11.23 | The former is marked legacy and depends on the latter. The latter documents only `Tools/yt-dlp.exe`, so neither provides Linux x64 yt-dlp. | Not added. |
+| `DevEnvy.FFmpeg.Binaries.LGPLv2.Runtime.linux-x64` 9.0.2.1800 | The 33.5 MB nupkg contains `runtimes/linux-x64/native/ffmpeg`, `ffprobe`, and required shared libraries. Its notice identifies FFmpeg 9.0.2 and LGPL-2.1-or-later; the package provides corresponding source and build provenance. | Selected only when `RuntimeIdentifier` is `linux-x64`. The package target runs `chmod +x` after build/publish on Unix. A Linux publish places the tools with the application; a non-RID build stores them below `runtimes/linux-x64/native`. |
+| `DenoHost.Runtime.linux-x64` 2.9.8 | MIT NuGet package containing a 96 MB Linux x64 Deno executable. The archive had no executable mode and no verified extraction/chmod target. | Not added; use the official Deno binary at a configured path instead of relying on unverified package runtime behavior. |
+
+The official yt-dlp stable release at research time was `2026.11.23`. Its official `yt-dlp_linux` asset is a standalone Linux x86_64 executable for glibc 2.17+, distributed under GPL-3.0-or-later (PyInstaller build); verify the release SHA-256 when installing it. The official Deno release at research time was `v2.9.8` (MIT). Current yt-dlp documentation says `yt-dlp-ejs` and a supported JavaScript runtime are needed for full YouTube support, and recommends Deno. `MediaEngine:YtDlpPath` and `MediaEngine:DenoPath` point to these externally installed binaries. They must be pinned in the later deployment stage; this application does not download or update executables at runtime.
+
+`ffprobe` is shipped with the selected FFmpeg runtime package and can be found beside `ffmpeg`. yt-dlp uses it as needed; the application does not invoke it independently. The package is conditional so the ordinary solution build does not download Linux binaries. Linux deployment must publish with `-r linux-x64` (or configure an externally installed FFmpeg executable via `MediaEngine:FFmpegPath`).
+
+## Stage 02 implementation
+
+- `IMediaExtractionService` returns a generated private MP3 path or a safe failure category; no UI or download endpoint consumes it yet.
+- The service reuses `YouTubeVideoUrlValidator` before creating storage or starting a process.
+- yt-dlp runs directly with `ProcessStartInfo.ArgumentList`, `--format bestaudio`, `--extract-audio`, MP3 quality 0, `--no-playlist`, and a generated output template. It does not use a shell or the remote title for filenames.
+- The process runner captures up to 8,192 characters from each output stream, enforces a configurable timeout, kills the child process tree on cancellation/timeout, and waits for process exit. Diagnostics are redacted before server logging and are not returned in results.
+- Temporary work directories use random names, are created outside `wwwroot`, and are restricted to the current user on Unix. Source/intermediate files are removed after success; the returned MP3 remains in its private directory for the caller. Failed jobs remove the whole work directory.
+- Successful Linux binary execution was not available in the Windows implementation environment. A Linux integration run remains pending; the package archive, RID-specific assets, executable-mode target, and upstream platform support were verified.
