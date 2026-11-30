@@ -1,7 +1,123 @@
 ﻿@page "/"
+@using MudBlazor
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Myout — Make space for the sound</PageTitle>
 
-<h1>Hello, world!</h1>
+<MudContainer MaxWidth="MaxWidth.False" Class="landing-shell">
+    <MudContainer MaxWidth="MaxWidth.Large" Class="site-header">
+        <MudLink Href="/" Underline="Underline.None" Class="brand" aria-label="Myout home">
+            <MudIcon Icon="@Icons.Material.Filled.GraphicEq" Class="brand-mark" />
+            <MudText Typo="Typo.h6" Class="brand-name">myout</MudText>
+        </MudLink>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="header-note">
+            <MudIcon Icon="@Icons.Material.Filled.Circle" Size="Size.Small" Class="status-dot" />
+            <MudText Typo="Typo.body2">A quieter way to listen</MudText>
+        </MudStack>
+    </MudContainer>
 
-Welcome to your new app.
+    <MudContainer MaxWidth="MaxWidth.Large" Class="hero">
+        <MudGrid Spacing="8" Class="hero-grid">
+            <MudItem xs="12" md="6">
+                <MudStack Spacing="3" Class="hero-copy">
+                    <MudText Typo="Typo.overline" Class="eyebrow">YOUR VIDEO, YOUR WAY</MudText>
+                    <MudText Typo="Typo.h1" HtmlTag="h1" Class="hero-title">
+                        Make space<br />for the <span class="title-accent">sound.</span>
+                    </MudText>
+                    <MudText Typo="Typo.body1" Class="hero-description">
+                        One YouTube video link is all you need. Paste it below to get started.
+                    </MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="hero-note">
+                        <MudIcon Icon="@Icons.Material.Filled.Shield" Class="note-icon" />
+                        <MudText Typo="Typo.body2">
+                            Just one video at a time.<br /><strong>No playlists, no fuss.</strong>
+                        </MudText>
+                    </MudStack>
+                </MudStack>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="0" Class="submission-card">
+                    <MudStack Spacing="3">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="card-heading">
+                            <MudText Typo="Typo.subtitle2" Class="step-number">01</MudText>
+                            <MudStack Spacing="0">
+                                <MudText Typo="Typo.overline" Class="card-kicker">START HERE</MudText>
+                                <MudText Typo="Typo.h6" HtmlTag="h2" Class="card-title">Drop your link</MudText>
+                            </MudStack>
+                        </MudStack>
+
+                        <MudForm @ref="form">
+                            <MudStack Spacing="2">
+                                <MudTextField T="string"
+                                              Label="YouTube video URL"
+                                              Variant="Variant.Outlined"
+                                              FullWidth="true"
+                                              Immediate="true"
+                                              Required="true"
+                                              RequiredError="Paste a YouTube video link to continue."
+                                              Validation="@((string value) => YouTubeVideoUrlValidator.GetError(value))"
+                                              @bind-Value="url"
+                                              @bind-Value:after="ClearPlaceholder"
+                                              HelperText="Paste a link to a single public video."
+                                              Class="url-field"
+                                              InputId="video-url" />
+
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                                           OnClick="SubmitAsync"
+                                           Class="submit-button">
+                                    Check my link
+                                </MudButton>
+                            </MudStack>
+                        </MudForm>
+
+                        @if (isSubmitted)
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="processing-note">
+                                <MudText Typo="Typo.subtitle2">Link looks good.</MudText>
+                                <MudText Typo="Typo.body2">Download processing will be available in a later stage.</MudText>
+                            </MudAlert>
+                        }
+
+                        <MudDivider />
+
+                        <MudStack Spacing="1" Class="rights-note">
+                            <MudText Typo="Typo.overline" Class="rights-label">PLEASE NOTE</MudText>
+                            <MudText Typo="Typo.body2">
+                                You’re responsible for having the rights or permission to download content and for following applicable laws and platform terms.
+                            </MudText>
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudContainer>
+
+    <MudContainer MaxWidth="MaxWidth.Large" Class="site-footer">
+        <MudText Typo="Typo.overline">MYOUT <span aria-hidden="true">·</span> MADE FOR THE MOMENTS BETWEEN</MudText>
+        <MudText Typo="Typo.overline">One link at a time</MudText>
+    </MudContainer>
+</MudContainer>
+
+@code {
+    private MudForm? form;
+    private string url = string.Empty;
+    private bool isSubmitted;
+
+    private async Task SubmitAsync()
+    {
+        if (form is null)
+        {
+            throw new InvalidOperationException("The URL form is not initialized.");
+        }
+
+        await form.ValidateAsync();
+        isSubmitted = form.IsValid;
+    }
+
+    private void ClearPlaceholder()
+    {
+        isSubmitted = false;
+    }
+}

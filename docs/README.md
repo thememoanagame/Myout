@@ -12,7 +12,7 @@ Myout is a self-hosted Blazor Server YouTube-audio downloader. This documentatio
 
 | Stage | Goal | Status |
 |---|---|---|
-| 01 | Initial user interface: URL entry, validation feedback, responsive experience; no downloader yet | Planned |
+| 01 | Initial user interface: URL entry, validation feedback, responsive experience; no downloader yet | Complete |
 | 02 | Application contract and safe yt-dlp/FFmpeg execution on Linux | Planned |
 | 03 | Audio artifact lifecycle, download response, 12-hour retention and cleanup | Planned |
 | 04 | Operational hardening: limits, concurrency, cancellation, SSRF/process/filesystem safeguards | Planned |
