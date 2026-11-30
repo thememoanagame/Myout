@@ -1,5 +1,8 @@
-﻿@page "/"
+@page "/"
 @using MudBlazor
+@using Myout.Infrastructure.ArtifactLifecycle
+@implements IAsyncDisposable
+@inject IArtifactJobService ArtifactJobs
 
 <PageTitle>Myout — Make space for the sound</PageTitle>
 
@@ -54,10 +57,11 @@
                                               FullWidth="true"
                                               Immediate="true"
                                               Required="true"
+                                              Disabled="@IsProcessing"
                                               RequiredError="Paste a YouTube video link to continue."
                                               Validation="@((string value) => YouTubeVideoUrlValidator.GetError(value))"
                                               @bind-Value="url"
-                                              @bind-Value:after="ClearPlaceholder"
+                                              @bind-Value:after="ClearJob"
                                               HelperText="Paste a link to a single public video."
                                               Class="url-field"
                                               InputId="video-url" />
@@ -66,17 +70,36 @@
                                            Color="Color.Primary"
                                            EndIcon="@Icons.Material.Filled.ArrowForward"
                                            OnClick="SubmitAsync"
+                                           Disabled="@(isSubmitting || IsProcessing)"
                                            Class="submit-button">
-                                    Check my link
+                                    @(IsProcessing ? "Processing audio…" : "Make my audio")
                                 </MudButton>
                             </MudStack>
                         </MudForm>
 
-                        @if (isSubmitted)
+                        @if (job is not null)
                         {
-                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="processing-note">
-                                <MudText Typo="Typo.subtitle2">Link looks good.</MudText>
-                                <MudText Typo="Typo.body2">Download processing will be available in a later stage.</MudText>
+                            <MudAlert Severity="@GetSeverity(job.State)" Variant="Variant.Outlined" Class="processing-note">
+                                <MudText Typo="Typo.subtitle2">@GetStatusHeading(job.State)</MudText>
+                                @if (job.State is MediaJobState.Pending or MediaJobState.Processing)
+                                {
+                                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-2" />
+                                }
+                                else if (job.State == MediaJobState.Failed)
+                                {
+                                    <MudText Typo="Typo.body2">@job.FailureMessage</MudText>
+                                }
+                                else if (job.State == MediaJobState.Completed)
+                                {
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               StartIcon="@Icons.Material.Filled.Download"
+                                               Href="@($"/download/{Uri.EscapeDataString(job.Id)}")"
+                                               Target="_self"
+                                               Class="mt-3">
+                                        Download MP3
+                                    </MudButton>
+                                }
                             </MudAlert>
                         }
 
@@ -103,7 +126,11 @@
 @code {
     private MudForm? form;
     private string url = string.Empty;
-    private bool isSubmitted;
+    private MediaJobSnapshot? job;
+    private bool isSubmitting;
+    private CancellationTokenSource? pollingCancellation;
+
+    private bool IsProcessing => job?.State is MediaJobState.Pending or MediaJobState.Processing;
 
     private async Task SubmitAsync()
     {
@@ -112,12 +139,103 @@
             throw new InvalidOperationException("The URL form is not initialized.");
         }
 
+        if (isSubmitting || IsProcessing)
+        {
+            return;
+        }
+
         await form.ValidateAsync();
-        isSubmitted = form.IsValid;
+        if (!form.IsValid)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        job = null;
+        try
+        {
+            job = await ArtifactJobs.SubmitAsync(url.Trim());
+            pollingCancellation = new CancellationTokenSource();
+            _ = PollJobAsync(job.Id, pollingCancellation.Token);
+        }
+        catch
+        {
+            var now = DateTimeOffset.UtcNow;
+            job = new MediaJobSnapshot(string.Empty, MediaJobState.Failed, now, now,
+                "The request could not be started. Please try again.");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
     }
 
-    private void ClearPlaceholder()
+    private async Task PollJobAsync(string id, CancellationToken cancellationToken)
     {
-        isSubmitted = false;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                var latest = await ArtifactJobs.GetAsync(id, cancellationToken);
+                if (latest is null)
+                {
+                    if (job is { State: MediaJobState.Completed } completedJob && completedJob.Id == id)
+                    {
+                        await InvokeAsync(() =>
+                        {
+                            job = completedJob with { State = MediaJobState.Expired };
+                            StateHasChanged();
+                        });
+                    }
+
+                    return;
+                }
+
+                await InvokeAsync(() =>
+                {
+                    job = latest;
+                    StateHasChanged();
+                });
+                if (latest.State is not (MediaJobState.Pending or MediaJobState.Processing or MediaJobState.Completed))
+                {
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void ClearJob()
+    {
+        if (!IsProcessing)
+        {
+            job = null;
+        }
+    }
+
+    private static Severity GetSeverity(MediaJobState state) => state switch
+    {
+        MediaJobState.Failed or MediaJobState.Expired => Severity.Error,
+        MediaJobState.Completed => Severity.Success,
+        _ => Severity.Info
+    };
+
+    private static string GetStatusHeading(MediaJobState state) => state switch
+    {
+        MediaJobState.Pending => "Waiting to start…",
+        MediaJobState.Processing => "Making your MP3…",
+        MediaJobState.Completed => "Your MP3 is ready.",
+        MediaJobState.Expired => "This download has expired.",
+        _ => "Audio processing could not be completed."
+    };
+
+    public ValueTask DisposeAsync()
+    {
+        pollingCancellation?.Cancel();
+        pollingCancellation?.Dispose();
+        return ValueTask.CompletedTask;
     }
 }

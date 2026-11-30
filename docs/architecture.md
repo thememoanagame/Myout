@@ -33,6 +33,8 @@ Keep the current single-project template until complexity justifies a project sp
 - Keep temporary artifacts outside the web root and serve them through an authorized application endpoint.
 - Default maximum retention: 12 hours. Cleanup interval and retention are configurable, but retention must never exceed 12 hours in production configuration.
 
+Stage 03 implements this lifecycle in the existing single project. `IArtifactJobService` adapts the existing `IMediaExtractionService` into Pending, Processing, Completed, Failed and Expired job states. `ArtifactStore` keeps generated MP3s and atomic JSON metadata under the configured absolute storage directory; identifiers are cryptographically random, and paths and names are generated on the server. The directory and files receive owner-only Unix permissions. A hosted cleanup service reconciles completed metadata at startup, removes abandoned output, and periodically deletes expired artifacts. Download streams hold a lease so cleanup waits until active transfers close. Job state stays in process memory while metadata supports restart reconciliation; no database or external storage is used.
+
 Stage 02 uses the official yt-dlp Linux executable and Deno at configured paths; their pinned versions and installation belong to deployment configuration. Linux x64 FFmpeg/FFprobe binaries are supplied by the conditional `DevEnvy.FFmpeg.Binaries.LGPLv2.Runtime.linux-x64` package. The application invokes yt-dlp directly; yt-dlp invokes FFmpeg for MP3 extraction.
 
 ## Operational safeguards
