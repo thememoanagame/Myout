@@ -16,9 +16,9 @@
 - No CI/CD or automatic deployment. The operator manually runs Docker Compose commands.
 
 ## Runtime topology
-- Myout runs in its own non-root container and listens on internal HTTP port 8080.
+- Myout runs in its own non-root container and listens on internal HTTP port 4200.
 - Cloudflared runs as a separate container with `user: root`, per the operator's explicit homelab requirement.
-- Myout and Cloudflared share a private Docker network; Cloudflared forwards the named tunnel ingress to `http://myout:8080`.
+- Myout and Cloudflared share a private Docker network; Cloudflared forwards the named tunnel ingress to `http://myout:4200`.
 - Myout's port is not published to the host. The tunnel is the only intended ingress path.
 - Cloudflare Tunnel Compose configuration is separate from the Myout application configuration.
 - Cloudflared receives `TUNNEL_TOKEN` from a dedicated env file using the Docker Compose `KEY=VALUE` format. The file is excluded from Git and restricted on the host with mode `0600`.
