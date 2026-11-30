@@ -48,4 +48,74 @@ The official yt-dlp stable release at research time was `2026.11.23`. Its offici
 - yt-dlp runs directly with `ProcessStartInfo.ArgumentList`, `--format bestaudio`, `--extract-audio`, MP3 quality 0, `--no-playlist`, and a generated output template. It does not use a shell or the remote title for filenames.
 - The process runner captures up to 8,192 characters from each output stream, enforces a configurable timeout, kills the child process tree on cancellation/timeout, and waits for process exit. Diagnostics are redacted before server logging and are not returned in results.
 - Temporary work directories use random names, are created outside `wwwroot`, and are restricted to the current user on Unix. Source/intermediate files are removed after success; the returned MP3 remains in its private directory for the caller. Failed jobs remove the whole work directory.
-- Successful Linux binary execution was not available in the Windows implementation environment. A Linux integration run remains pending; the package archive, RID-specific assets, executable-mode target, and upstream platform support were verified.
+- A functional Linux Docker validation completed on 2026-11-30.
+
+## Code review and validation
+
+The implementation was reviewed and corrected as follows:
+
+- yt-dlp, FFmpeg and Deno are resolved through explicit absolute or application-relative executable paths. User URLs are passed only as individual `ArgumentList` entries. No shell or `/bin/sh` is used.
+- stdout and stderr are read concurrently and independently capped at 8,192 characters. Additional output is discarded and marked as truncated only in the internal process result.
+- the timeout and cancellation token are linked. On cancellation or timeout, the child process tree is killed and the runner waits for reaping before propagating `TimedOut` or `Cancelled`.
+- success retains only `audio.mp3` inside a random opaque work directory and removes intermediate source files. Failure and missing-output paths delete the entire work directory in the `finally` block.
+- the configured temporary root and each work directory are outside `wwwroot`, the temporary root/work directory modes are restricted to `0700`, and the MP3 mode is restricted to `0600` on Unix.
+- URL diagnostics and query values are redacted before server logging. User-facing results expose only typed failure categories.
+- a configured FFmpeg path can be used directly. Without it, the adapter checks the application output, the Linux RID-native package location, and `/usr/bin/ffmpeg`.
+- the optional configured Deno path is passed to yt-dlp only when the file exists.
+
+## Linux Docker evidence
+
+Validation image: `mcr.microsoft.com/dotnet/sdk:11.0`, Docker server Linux/amd64.
+
+Effective executable versions and paths:
+
+- yt-dlp `2026.11.23` at `/usr/local/bin/yt-dlp`
+- Deno `2.9.8` at `/usr/local/bin/deno`
+- FFmpeg `9.0.2.1800` package build at `/app/publish/ffmpeg`
+- FFprobe `9.0.2.1800` package build at `/app/publish/ffprobe`
+
+Both FFmpeg tools were restored with mode `0755` and are x86_64 Linux executables.
+
+Key commands executed:
+
+```text
+docker run --rm \
+  -v D:\src\Myout:/src \
+  -v C:\Users\wesll\.copilot\session-state\03dafc58-6065-4fcf-8582-6d164c703db5\files:/runner \
+  mcr.microsoft.com/dotnet/sdk:11.0 bash -lc '...'
+
+dotnet publish /src/src/Myout/Myout.csproj \
+  -c Release -r linux-x64 --self-contained false -o /app/publish
+
+/usr/local/bin/yt-dlp --version
+/usr/local/bin/deno --version
+ls -l /app/publish/ffmpeg /app/publish/ffprobe
+```
+
+The temporary validation runner invoked `MediaExtractionService` directly with:
+
+```text
+https://www.youtube.com/watch?v=jNQXAC9IVRw
+```
+
+Observed result:
+
+- process exit category: success
+- `MP3_EXISTS=True`
+- MP3 length: `331052` bytes
+- FFprobe exit code: `0`
+- FFprobe format: `mp3`
+- FFprobe duration: `19.005542` seconds
+- work directory: `/var/tmp/myout-media/f28c26cccee3448e8b3e9c15da454006`
+- work directory mode: `0700`
+- outside `wwwroot`: `True`
+- validation cleanup: work directory removed
+
+## Remaining limitations
+
+- no automated test project was added, per this validation request
+- cancellation and timeout should receive dedicated future automated or container process drills, but the runner implementation and real Linux extraction were inspected and exercised
+- public YouTube availability can change; the recorded run used a public video and passed FFprobe validation
+- maximum duration, output size and storage quota remain Stage 04 work
+- artifact retention/cleanup remains Stage 03 work
+- Dockerfile and production container setup remain Stage 05 work

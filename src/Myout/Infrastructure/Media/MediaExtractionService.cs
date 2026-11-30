@@ -47,8 +47,11 @@ public sealed class MediaExtractionService(
                 : Path.GetFullPath(configuredTemporaryDirectory);
 
             Directory.CreateDirectory(temporaryRoot);
+            EnsureOutsideWebRoot(temporaryRoot);
+            SetPrivateDirectoryPermissions(temporaryRoot);
             workingDirectory = Path.Combine(temporaryRoot, Guid.NewGuid().ToString("N"));
             EnsureOutsideWebRoot(workingDirectory);
+            RejectSymlink(temporaryRoot);
             Directory.CreateDirectory(workingDirectory);
             SetPrivateDirectoryPermissions(workingDirectory);
 
@@ -128,15 +131,60 @@ public sealed class MediaExtractionService(
         var webRoot = string.IsNullOrWhiteSpace(environment.WebRootPath)
             ? Path.Combine(environment.ContentRootPath, "wwwroot")
             : environment.WebRootPath;
-        var relativePath = Path.GetRelativePath(Path.GetFullPath(webRoot), Path.GetFullPath(workingDirectory));
+        var webRootFullPath = ResolvePhysicalPath(webRoot).TrimEnd(
+            Path.DirectorySeparatorChar,
+            Path.AltDirectorySeparatorChar);
+        var workingFullPath = ResolvePhysicalPath(workingDirectory).TrimEnd(
+            Path.DirectorySeparatorChar,
+            Path.AltDirectorySeparatorChar);
 
-        if (relativePath == "."
-            || (!Path.IsPathRooted(relativePath)
-                && relativePath != ".."
-                && !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !relativePath.StartsWith($"..{Path.AltDirectorySeparatorChar}", StringComparison.Ordinal)))
+        if (string.Equals(webRootFullPath, workingFullPath, StringComparison.OrdinalIgnoreCase)
+            || workingFullPath.StartsWith(
+                webRootFullPath + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase)
+            || workingFullPath.StartsWith(
+                webRootFullPath + Path.AltDirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
         {
             throw new IOException("Media temporary storage must be outside the web root.");
+        }
+    }
+
+    private static string ResolvePhysicalPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        if (!OperatingSystem.IsLinux())
+        {
+            return fullPath;
+        }
+
+        var current = new DirectoryInfo(fullPath);
+        if (!current.Exists)
+        {
+            return fullPath;
+        }
+
+        try
+        {
+            var resolved = current.ResolveLinkTarget(returnFinalTarget: true);
+            return resolved?.FullName ?? fullPath;
+        }
+        catch (IOException)
+        {
+            return fullPath;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return fullPath;
+        }
+    }
+
+    private static void RejectSymlink(string directoryPath)
+    {
+        var directory = new DirectoryInfo(directoryPath);
+        if (directory.Exists && directory.LinkTarget is not null)
+        {
+            throw new IOException("Media temporary storage cannot use a symbolic link.");
         }
     }
 

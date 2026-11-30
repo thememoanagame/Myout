@@ -15,12 +15,12 @@ public sealed class YtDlpProcessAdapter(
         var settings = options.Value;
         var configuredFfmpegPath = settings.FFmpegPath;
         var ffmpegPath = string.IsNullOrWhiteSpace(configuredFfmpegPath)
-            ? Path.Combine(AppContext.BaseDirectory, "ffmpeg")
+            ? ResolveFfmpegPath()
             : configuredFfmpegPath;
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = settings.YtDlpPath,
+            FileName = ResolveYtDlpPath(settings.YtDlpPath),
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -42,7 +42,8 @@ public sealed class YtDlpProcessAdapter(
         startInfo.ArgumentList.Add(outputPath);
         startInfo.ArgumentList.Add("--no-progress");
 
-        if (!string.IsNullOrWhiteSpace(settings.DenoPath))
+        if (!string.IsNullOrWhiteSpace(settings.DenoPath)
+            && File.Exists(settings.DenoPath))
         {
             startInfo.ArgumentList.Add("--js-runtimes");
             startInfo.ArgumentList.Add($"deno:{settings.DenoPath}");
@@ -54,5 +55,36 @@ public sealed class YtDlpProcessAdapter(
             startInfo,
             TimeSpan.FromSeconds(settings.ProcessTimeoutSeconds),
             cancellationToken);
+    }
+
+    private static string ResolveYtDlpPath(string configuredPath)
+    {
+        if (Path.IsPathFullyQualified(configuredPath))
+        {
+            return configuredPath;
+        }
+
+        var appRelativePath = Path.Combine(AppContext.BaseDirectory, configuredPath);
+        return File.Exists(appRelativePath) ? appRelativePath : configuredPath;
+    }
+
+    private static string ResolveFfmpegPath()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "ffmpeg"),
+            Path.Combine(AppContext.BaseDirectory, "runtimes", "linux-x64", "native", "ffmpeg"),
+            "/usr/bin/ffmpeg"
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return candidates[0];
     }
 }

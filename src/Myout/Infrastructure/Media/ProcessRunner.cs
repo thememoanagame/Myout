@@ -15,6 +15,14 @@ public sealed class ProcessRunner : IProcessRunner
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (OperatingSystem.IsLinux()
+            && startInfo.FileName is { Length: > 0 }
+            && !File.Exists(startInfo.FileName))
+        {
+            throw new MediaExecutableNotFoundException(
+                "The configured media executable was not found.");
+        }
+
         using var process = new Process { StartInfo = startInfo };
         try
         {
@@ -116,9 +124,9 @@ public sealed class ProcessRunner : IProcessRunner
         {
             // The process exited between the state check and the kill request.
         }
-        catch (Win32Exception exception)
+        catch (Win32Exception)
         {
-            throw new MediaProcessExecutionException("The media process could not be terminated.", exception);
+            // The process may have exited while the cancellation was being delivered.
         }
     }
 }
