@@ -6,6 +6,8 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_URLS: http://+:4200
+    ports:
+      - 4200:4200
     env_file:
       - path: ./.env
         required: false
