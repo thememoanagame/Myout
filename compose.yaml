@@ -1,0 +1,36 @@
+services:
+  myout:
+    build:
+      context: https://github.com/thememoanagame/Myout.git#main
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:4200
+    env_file:
+      - path: ./.env
+        required: false
+    volumes:
+      - ./artifacts:/var/lib/myout/artifacts
+    networks:
+      - myout-net
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    user: root
+    restart: unless-stopped
+    # Configure the Cloudflare Tunnel public hostname origin service to http://myout:4200.
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+    env_file:
+      - path: ./cloudflared.env
+        required: true
+    depends_on:
+      - myout
+    networks:
+      - myout-net
+
+networks:
+  myout-net:
+    driver: bridge

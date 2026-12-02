@@ -3,8 +3,12 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
-# dotenv files
+# dotenv files and homelab Compose runtime secrets/data
 .env
+.env.*
+*.env
+cloudflared.env
+/artifacts/
 
 # User-specific files
 *.rsuser
