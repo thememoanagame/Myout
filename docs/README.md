@@ -18,13 +18,14 @@ Myout is a personal, self-hosted Blazor Server YouTube-audio downloader. This do
 | 04 | Build a Linux Docker image for homelab validation | Complete |
 | 05 | Document a manually managed Docker Compose deployment with Myout and Cloudflare Tunnel | Complete |
 | 06 | Functional homelab verification and concise operating documentation | Planned |
+| 07 | Minimize source download size by selecting the lowest available audio-only format | Planned |
 
 ## Working agreement
 - Request and implement one stage at a time.
 - The agent must read current code before editing; stage docs do not authorize replacing unrelated template code.
 - This is a personal-use homelab application, not a commercial or production SaaS product. Prefer the smallest practical implementation.
 - Do not add automated test projects, test suites, CI/CD, deployment automation, monitoring stacks, or enterprise security controls unless explicitly requested.
-- Validate changes through build, code inspection, and functional execution in Linux Docker where applicable.
+- Validate changes through code inspection, build, and functional execution in Linux Docker where applicable.
 - A stage is complete only when its stated acceptance criteria pass and actual verification evidence is reported.
 - After implementation, review the pushed `main` branch against the stage document before starting the next stage.
 - Keep documentation in en-US for now.
