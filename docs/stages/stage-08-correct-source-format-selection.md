@@ -67,3 +67,40 @@ Report:
 - Any limitation or deferred work.
 
 Do not mark this stage complete without observed Linux Docker validation evidence.
+
+## Stage 08 implementation and validation
+
+- **Status:** Complete (validated on 2026-12-03 in Linux Docker, `linux/amd64`, Engine `29.10.1`).
+- **Implementation:** Updated `src/Myout/Infrastructure/Media/YtDlpProcessAdapter.cs` to pass `--format worstvideo+bestaudio` instead of `--format worstaudio` via `ProcessStartInfo.ArgumentList`, preserving `--ignore-config`, `--no-playlist`, `--extract-audio`, `--audio-format mp3`, `--audio-quality 0`, `--ffmpeg-location`, `--output`, `--no-progress`, optional `--js-runtimes deno:...`, timeout, cancellation, bounded diagnostics, private temporary storage, URL/playlist/channel validation, and Stage 03 artifact lifecycle behavior.
+- **No-fallback check:** Verified that when either requested stream is unavailable (tested with `--format worstvideo[ext=nonexistent]+bestaudio --simulate`), `yt-dlp 2026.11.23` exits with code `1` (`ERROR: ... Requested format is not available`) without falling back to a combined format or downgraded audio stream.
+
+### Linux Docker validation summary
+
+Representative multi-format single-video URL: `https://www.youtube.com/watch?v=eRsGyueVLvQ` (*Sintel*, 14m48s / 888s), validated inside `myout:stage08` (`uid=10001(myout)`, `yt-dlp 2026.11.23`, `deno 2.9.8`, `FFmpeg/FFprobe 9.0.2`).
+
+From `yt-dlp --list-formats` (sorted worst to best) and live extraction stdout (`[info] eRsGyueVLvQ: Downloading 1 format(s): 269+251`):
+
+| Stream role | Format ID | Position in `--list-formats` | Resolution / Container / Protocol | Codec & bitrate (`ffprobe`) | Downloaded source size |
+|---|---|---|---|---|---|
+| Video (`worstvideo`) | `269` | First (lowest) video-only format (`144p`–`1080p` available) | `256x128` (24 fps) / `mp4` / `m3u8_native` (171 fragments) | `h264` (`avc1.4D400C`), `44,494` bps (stream `42,561` bps) | `4,939,132` bytes (`4.71 MiB`) |
+| Audio (`bestaudio`) | `251` | Last (highest) audio-only format (`233`–`251` available) | `audio only` / `webm` (`matroska,webm`) / `https` | `opus`, `48000 Hz`, 2 ch, `129,725` bps | `14,400,537` bytes (`13.73 MiB`) |
+
+Additional verification evidence:
+- **Builds:** `dotnet build Myout.slnx` succeeded (`0` warnings, `0` errors); `docker build -t myout:stage08 .` succeeded (`linux/amd64`).
+- **Stream merge and intermediate cleanup:** yt-dlp merged `audio.f269.mp4` + `audio.f251.webm` into `audio.mkv`, extracted `audio.mp3`, and removed `audio.f269.mp4`, `audio.f251.webm`, and `audio.mkv`, leaving only `audio.mp3`.
+- **Live container argv & UI validation:**
+  - Playlist (`https://www.youtube.com/watch?v=eRsGyueVLvQ&list=PL1234567890`) and channel (`https://www.youtube.com/@BlenderFoundation`) URLs were rejected in the live UI with `Enter a valid HTTPS link to one YouTube video. Playlists and channel links aren’t supported.` before starting yt-dlp.
+  - Inspecting `/proc/<pid>/cmdline` inside `myout-stage08-test` during extraction confirmed direct `ArgumentList` execution of `/usr/local/bin/yt-dlp` with `--format worstvideo+bestaudio` and `--no-playlist`.
+  - Extraction completed in `32.08s`, rendered `Your MP3 is ready.`, and served `/download/0LfmJIMA9ArbWMRNdk3CfIKCs3LUptB-6lfqksNfiBk` with `HTTP 200`, `Content-Type: audio/mpeg`, `Content-Disposition: attachment; filename=myout-0LfmJIMA9ArbWMRNdk3CfIKCs3LUptB-6lfqksNfiBk.mp3`, `25,849,964` bytes (SHA-256 `270680d7bb890e59e7b1ff5c2854e0f75882d5793cae6fbfbf03d84c6c8edf23` matched the container artifact).
+- **Final MP3 validation (`/app/ffprobe`):** `format_name=mp3`, single stream `index=0` (`codec_type=audio`, `codec_name=mp3`, `sample_rate=48000`, `channels=2`, `bit_rate=232863` bps), `duration=888.047167s`, `size=25849964`, and `0` video streams (`-select_streams v` returned 0 lines).
+- **Artifact lifecycle & cleanup:**
+  - Temporary working directory (`ca72b6471fc84a05bc8fb700a5fd6ae9`) and all video/merged intermediates were removed after success; storage retained only the `0700` artifact directory and `0600` MP3/JSON owned by `myout:myout`.
+  - Timeout drill (`MediaEngine__ProcessTimeoutSeconds=10`) returned the safe UI message (`Audio processing took too long. Please try again later.`) after `11.51s`, reaped all child processes (`yt-dlp`/`deno`), and removed the temporary working directory with zero leaked video/intermediate files.
+  - Restart reconciliation removed planted stray files (`orphan-video/audio.mkv`, `stray.tmp`) while keeping the valid artifact downloadable (`HTTP 200`, `25,849,964` bytes).
+  - Expiry cleanup deleted the expired artifact and metadata JSON after the 3-minute test retention elapsed, returning `HTTP 404` on `/download/{id}`.
+
+### Limitations and deferred work
+
+- Downloading `worstvideo+bestaudio` retrieves an extra lowest-quality video stream (`4.71 MiB` for `269` on *Sintel*, delivered via 171 HLS fragments) and performs an intermediate FFmpeg merge before MP3 extraction, which uses more bandwidth and temporary disk space than an audio-only `bestaudio` download; this matches the explicit Stage 08 policy.
+- On videos where YouTube serves the lowest-ranked video stream via HLS (`m3u8_native`, e.g., `269`), yt-dlp may fetch many small fragments even when a smaller single-file HTTPS DASH 144p stream (`160`, `4.64 MiB`) exists; protocol/container sort tuning is out of scope for Stage 08.
+- If a video has no separate video-only and audio-only streams (for example, only a muxed combined format), `worstvideo+bestaudio` intentionally fails through the safe error path rather than silently falling back.
