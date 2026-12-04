@@ -1,5 +1,7 @@
 # Stage 07 — Minimize source media download size
 
+> **Superseded by Stage 08.** The `worstaudio` selector documented here is not the desired behavior because it reduces source audio quality. Treat the measurements below as historical only. The corrected policy is `worstvideo+bestaudio`: lowest-quality available video plus highest-quality available audio, followed by MP3 extraction. Do not reintroduce `worstaudio` as the active selection rule.
+
 ## Goal
 
 Reduce the time and bandwidth required to retrieve a YouTube source before MP3 extraction by selecting the smallest available audio-only source format instead of the highest-quality audio stream.
