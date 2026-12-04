@@ -3,7 +3,7 @@
 ## Product flow
 1. The user opens the Blazor Server UI and pastes one YouTube video URL.
 2. The application validates the URL and presents progress/error states.
-3. A server-side job invokes yt-dlp to retrieve the source and extract audio; FFmpeg may be used by yt-dlp for extraction/transcoding.
+3. A server-side job invokes yt-dlp to retrieve the selected source streams and extract audio; FFmpeg may be used to merge streams and perform extraction/transcoding.
 4. The resulting MP3 is written to a private temporary directory on a mounted disk volume.
 5. The application returns the file as a browser download.
 6. A background cleanup mechanism removes artifacts no later than 12 hours after creation, including artifacts left by an application restart.
@@ -34,8 +34,9 @@
 Keep the current single-project template until complexity justifies a project split. Boundaries may be expressed with interfaces and folders first; avoid speculative Clean Architecture scaffolding.
 
 ## Media execution decisions
-- yt-dlp is the primary downloader and audio extractor. FFmpeg is a runtime dependency for formats/conversions that require it.
-- Source selection uses `--format worstaudio` to request the lowest available audio-only stream with no fallback to video-containing formats. This reduces source download size and bandwidth at the cost of lower source audio fidelity; MP3 transcoding cannot restore quality absent from the downloaded source.
+- yt-dlp is the primary downloader and audio extractor. FFmpeg is a runtime dependency for stream merging and audio extraction/conversion.
+- Source selection uses `--format worstvideo+bestaudio`: request the lowest-quality available video stream and the highest-quality available audio-only stream. yt-dlp/FFmpeg may merge them as an intermediate; Myout extracts and retains only the final MP3. Do not downgrade audio to `worstaudio` and do not silently fall back to a different quality combination.
+- Stage 07's `worstaudio` selector was a regression because it reduced audio source quality. Stage 08 corrects the selection policy; Stage 07 measurements are historical only.
 - Verify NuGet package contents and Linux binary availability before adopting wrappers; a managed wrapper does not prove native executables are bundled.
 - Use fixed executable paths and argument lists. Do not invoke a shell. Capture bounded stdout/stderr, redact user data, enforce timeout/cancellation, and dispose child processes reliably.
 - Do not buffer an unbounded video in application memory. Use private temporary files and bounded disk usage appropriate to the homelab.
