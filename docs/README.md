@@ -18,7 +18,7 @@ Myout is a personal, self-hosted Blazor Server YouTube-audio downloader. This do
 | 04 | Build a Linux Docker image for homelab validation | Complete |
 | 05 | Document a manually managed Docker Compose deployment with Myout and Cloudflare Tunnel | Complete |
 | 06 | Functional homelab verification and concise operating documentation | Planned |
-| 07 | Minimize source download size by selecting the lowest available audio-only format | Planned |
+| 07 | Minimize source download size by selecting the lowest available audio-only format | Complete |
 
 ## Working agreement
 - Request and implement one stage at a time.

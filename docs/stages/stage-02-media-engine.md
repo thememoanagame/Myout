@@ -45,7 +45,7 @@ The official yt-dlp stable release at research time was `2026.11.23`. Its offici
 
 - `IMediaExtractionService` returns a generated private MP3 path or a safe failure category; no UI or download endpoint consumes it yet.
 - The service reuses `YouTubeVideoUrlValidator` before creating storage or starting a process.
-- yt-dlp runs directly with `ProcessStartInfo.ArgumentList`, `--format bestaudio`, `--extract-audio`, MP3 quality 0, `--no-playlist`, and a generated output template. It does not use a shell or the remote title for filenames.
+- yt-dlp runs directly with `ProcessStartInfo.ArgumentList`, `--format worstaudio` (originally `--format bestaudio` in Stage 02; updated in Stage 07 to minimize source download size by selecting the lowest available audio-only format without falling back to video-containing streams, trading source fidelity that MP3 transcoding cannot restore), `--extract-audio`, MP3 quality 0, `--no-playlist`, and a generated output template. It does not use a shell or the remote title for filenames.
 - The process runner captures up to 8,192 characters from each output stream, enforces a configurable timeout, kills the child process tree on cancellation/timeout, and waits for process exit. Diagnostics are redacted before server logging and are not returned in results.
 - Temporary work directories use random names, are created outside `wwwroot`, and are restricted to the current user on Unix. Source/intermediate files are removed after success; the returned MP3 remains in its private directory for the caller. Failed jobs remove the whole work directory.
 - A functional Linux Docker validation completed on 2026-11-30.

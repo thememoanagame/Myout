@@ -35,6 +35,7 @@ Keep the current single-project template until complexity justifies a project sp
 
 ## Media execution decisions
 - yt-dlp is the primary downloader and audio extractor. FFmpeg is a runtime dependency for formats/conversions that require it.
+- Source selection uses `--format worstaudio` to request the lowest available audio-only stream with no fallback to video-containing formats. This reduces source download size and bandwidth at the cost of lower source audio fidelity; MP3 transcoding cannot restore quality absent from the downloaded source.
 - Verify NuGet package contents and Linux binary availability before adopting wrappers; a managed wrapper does not prove native executables are bundled.
 - Use fixed executable paths and argument lists. Do not invoke a shell. Capture bounded stdout/stderr, redact user data, enforce timeout/cancellation, and dispose child processes reliably.
 - Do not buffer an unbounded video in application memory. Use private temporary files and bounded disk usage appropriate to the homelab.

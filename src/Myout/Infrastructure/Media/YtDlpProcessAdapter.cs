@@ -30,7 +30,7 @@ public sealed class YtDlpProcessAdapter(
         startInfo.ArgumentList.Add("--ignore-config");
         startInfo.ArgumentList.Add("--no-playlist");
         startInfo.ArgumentList.Add("--format");
-        startInfo.ArgumentList.Add("bestaudio");
+        startInfo.ArgumentList.Add("worstaudio");
         startInfo.ArgumentList.Add("--extract-audio");
         startInfo.ArgumentList.Add("--audio-format");
         startInfo.ArgumentList.Add("mp3");

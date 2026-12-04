@@ -58,3 +58,32 @@ Report:
 - Exact build and Docker commands, MP3 validity/duration and browser download result.
 - Confirmation that playlist rejection and all Stage 03 artifact lifecycle behavior remain intact.
 - Any limitation or deferred optimization.
+
+## Stage 07 implementation and validation
+
+- **Status:** Complete (validated on 2026-12-03 in Linux Docker, `linux/amd64`, Engine `29.10.1`).
+- **Implementation:** Updated `src/Myout/Infrastructure/Media/YtDlpProcessAdapter.cs` to pass `--format worstaudio` instead of `--format bestaudio` via `ProcessStartInfo.ArgumentList`, preserving `--ignore-config`, `--no-playlist`, `--extract-audio`, `--audio-format mp3`, `--audio-quality 0`, `--ffmpeg-location`, `--output`, `--no-progress`, optional `--js-runtimes deno:...`, timeouts, cancellation, private temp storage, and Stage 03 artifact lifecycle behavior.
+- **Audio-only guarantee:** `worstaudio` selects only audio-only streams (`vcodec=none`) and fails with a non-zero exit code (mapped to `MediaExtractionFailure.ExtractionFailed` with redacted server logs) if no audio-only format is available; there is no fallback to video-containing formats.
+- **Quality trade-off:** Selecting the lowest available audio-only source reduces downloaded source bytes and bandwidth, at the cost of reduced source fidelity that downstream MP3 transcoding cannot restore.
+
+### Linux Docker validation summary
+
+Representative long single-video URL: `https://www.youtube.com/watch?v=eRsGyueVLvQ` (*Sintel*, 14m48s / 888s), tested inside `myout:stage07` (`uid=10001(myout)`, `yt-dlp 2026.11.23`, `deno 2.9.8`, `FFmpeg/FFprobe 9.0.2`):
+
+| Selector | Selected format | Protocol / Container | Audio codec (ffprobe) | Video streams | Downloaded source size |
+|---|---|---|---|---|---|
+| `bestaudio` (previous) | `251` | `https` / `webm` (`matroska,webm`) | `opus` (48 kHz, 2 ch, ~129.7 kbps) | None (`vcodec=none`) | `14,400,537` bytes (`13.73 MiB`) |
+| `worstaudio` (Stage 07) | `233` | `m3u8_native` (171 fragments) / `mp4` (`aac` stream) | `aac` (44.1 kHz, 2 ch, ~50.4 kbps) | None (`vcodec=none`) | `5,475,391` bytes (`5.22 MiB`, **62.0% smaller**) |
+
+Additional checks:
+- `dotnet build Myout.slnx` succeeded (`0` warnings, `0` errors) and `docker build -t myout:stage07 .` succeeded.
+- Live Blazor UI validation confirmed playlist (`?v=...&list=...`) and channel (`/@BlenderFoundation`) URLs are rejected before starting yt-dlp.
+- Inspecting `/proc/<pid>/cmdline` inside the running container confirmed direct argument-list invocation of `/usr/local/bin/yt-dlp` with `--format worstaudio` and `--no-playlist`.
+- End-to-end UI extraction completed in `29.08s` and produced a downloadable MP3 (`HTTP 200`, `Content-Type: audio/mpeg`, `25,438,222` bytes, SHA-256 matched container file). `ffprobe` confirmed `format_name=mp3`, `codec_name=mp3`, `44100 Hz`, `2 ch`, `duration=888.070385s`, zero video streams.
+- Temporary extraction working directories and intermediate files were removed after completion; restart reconciliation removed planted stray files while preserving the valid artifact (`HTTP 200`); expiry cleanup deleted expired artifacts and returned `HTTP 404` on `/download/{id}`.
+
+### Remaining limitations and deferred optimizations
+
+- On YouTube videos offering HLS audio streams, `worstaudio` can select `m3u8_native` format `233` (many small fragments) rather than single-file HTTPS DASH formats such as `139`/`249` of comparable size; protocol preference tuning is deferred.
+- On multi-language auto-dubbed YouTube videos (observed during inspection on `https://www.youtube.com/watch?v=nykOeWgQcHM`), `worstaudio` may select a non-default dubbed audio track (e.g., `233-0`) because yt-dlp ranks non-preferred tracks lower; language/original-track pinning is deferred.
+- MP3 encoding remains `--audio-quality 0` per Stage 07 scope, so the transcoded MP3 (`25.44 MB`) can be larger than the low-bitrate source (`5.48 MB`) while still unable to restore source fidelity; MP3 bitrate tuning is out of scope for Stage 07.
